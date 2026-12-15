@@ -1,303 +1,293 @@
-{\rtf1\ansi\ansicpg1252\cocoartf2822
-\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fnil\fcharset0 HelveticaNeue;}
-{\colortbl;\red255\green255\blue255;}
-{\*\expandedcolortbl;;}
-\paperw11900\paperh16840\margl1440\margr1440\vieww28300\viewh16080\viewkind0
-\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bewerbungs-Tracker</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--muted:#667085;--line:#e3e6ec;--acc:#2457d6}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--fg:#e8eaf0;--muted:#9aa3b2;--line:#2c323d;--acc:#7aa2ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding:24px 16px}
+main{max-width:1100px;margin:auto}
+h1{margin:0 0 4px;font-size:24px}
+p.sub{margin:0 0 20px;color:var(--muted)}
+.auth-box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:420px;margin:48px auto}
+.auth-box h2{margin:0 0 8px;font-size:20px}
+.auth-box label{display:block;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.auth-box input{display:block;width:100%;margin-top:4px;color:var(--fg);font-size:15px}
+.auth-err{color:#d92d20;font-size:13px;margin-bottom:10px;min-height:18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:20px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer}
+.tile[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.tile b{display:block;font-size:26px}
+.tile span{color:var(--muted);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button,input,select,textarea{font:inherit;color:inherit}
+button,input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px}
+button{cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+#q{flex:1;min-width:180px}
+.wrap{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td small{display:block;color:var(--muted);white-space:pre-wrap}
+td select{padding:3px 6px;border-left-width:6px}
+.late{color:#d92d20;font-weight:600}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:min(520px,94vw);padding:20px}
+dialog label{display:block;margin-bottom:10px;font-size:13px;color:var(--muted)}
+dialog label>*{display:block;width:100%;margin-top:3px;color:var(--fg);font-size:15px}
+.actions{display:flex;gap:8px;justify-content:flex-end}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<section class="auth-box" id="authBox" hidden>
+  <h2>Bewerbungs-Tracker Login</h2>
+  <p class="sub" style="margin-bottom:16px">Melde dich mit deinem Supabase-Account an, um deine Daten geräteübergreifend zu synchronisieren.</p>
+  <form id="loginForm">
+    <label>E-Mail<input id="email" type="email" required autocomplete="username"></label>
+    <label>Passwort<input id="password" type="password" required autocomplete="current-password"></label>
+    <div class="auth-err" id="authErr"></div>
+    <button class="primary" type="submit" style="width:100%">Anmelden</button>
+  </form>
+</section>
 
-\f0\fs24 \cf0 <!doctype html>\
-<html lang="de">\
-<head>\
-<meta charset="utf-8">\
-<meta name="viewport" content="width=device-width,initial-scale=1">\
-<title>Bewerbungs-Tracker</title>\
-<style>\
-:root\{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--muted:#667085;--line:#e3e6ec;--acc:#2457d6\}\
-@media (prefers-color-scheme:dark)\{:root\{--bg:#12151b;--card:#1b1f27;--fg:#e8eaf0;--muted:#9aa3b2;--line:#2c323d;--acc:#7aa2ff\}\}\
-*\{box-sizing:border-box\}\
-body\{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding:24px 16px\}\
-main\{max-width:1100px;margin:auto\}\
-h1\{margin:0 0 4px;font-size:24px\}\
-p.sub\{margin:0 0 20px;color:var(--muted)\}\
-.auth-box\{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:420px;margin:48px auto\}\
-.auth-box h2\{margin:0 0 8px;font-size:20px\}\
-.auth-box label\{display:block;margin-bottom:12px;font-size:13px;color:var(--muted)\}\
-.auth-box input\{display:block;width:100%;margin-top:4px;color:var(--fg);font-size:15px\}\
-.auth-err\{color:#d92d20;font-size:13px;margin-bottom:10px;min-height:18px\}\
-.tiles\{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:20px\}\
-.tile\{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer\}\
-.tile[aria-pressed=true]\{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)\}\
-.tile b\{display:block;font-size:26px\}\
-.tile span\{color:var(--muted);font-size:13px\}\
-.bar\{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px\}\
-button,input,select,textarea\{font:inherit;color:inherit\}\
-button,input,select,textarea\{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px\}\
-button\{cursor:pointer\}\
-button:disabled\{opacity:.55;cursor:not-allowed\}\
-button.primary\{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600\}\
-#q\{flex:1;min-width:180px\}\
-.wrap\{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto\}\
-table\{width:100%;border-collapse:collapse;min-width:760px\}\
-th,td\{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top\}\
-th\{font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap\}\
-tr:last-child td\{border-bottom:0\}\
-td small\{display:block;color:var(--muted);white-space:pre-wrap\}\
-td select\{padding:3px 6px;border-left-width:6px\}\
-.late\{color:#d92d20;font-weight:600\}\
-.empty\{padding:32px;text-align:center;color:var(--muted)\}\
-dialog\{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:min(520px,94vw);padding:20px\}\
-dialog label\{display:block;margin-bottom:10px;font-size:13px;color:var(--muted)\}\
-dialog label>*\{display:block;width:100%;margin-top:3px;color:var(--fg);font-size:15px\}\
-.actions\{display:flex;gap:8px;justify-content:flex-end\}\
-</style>\
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\
-</head>\
-<body>\
-<section class="auth-box" id="authBox" hidden>\
-  <h2>Bewerbungs-Tracker Login</h2>\
-  <p class="sub" style="margin-bottom:16px">Melde dich mit deinem Supabase-Account an, um deine Daten ger\'e4te\'fcbergreifend zu synchronisieren.</p>\
-  <form id="loginForm">\
-    <label>E-Mail<input id="email" type="email" required autocomplete="username"></label>\
-    <label>Passwort<input id="password" type="password" required autocomplete="current-password"></label>\
-    <div class="auth-err" id="authErr"></div>\
-    <button class="primary" type="submit" style="width:100%">Anmelden</button>\
-  </form>\
-</section>\
-\
-<main id="app" hidden>\
-<h1>Bewerbungs-Tracker</h1>\
-<p class="sub" id="syncStatus">Mit Datenbank verbunden \'96 \'c4nderungen sind auf allen Ger\'e4ten sofort aktuell.</p>\
-<div class="tiles" id="tiles"></div>\
-<div class="bar">\
-<button class="primary" id="add">+ Bewerbung</button>\
-<input id="q" type="search" placeholder="Suchen\'85" aria-label="Suchen">\
-<button id="backup">Backup speichern</button>\
-<button id="load">Backup laden</button>\
-<button id="csv">Als CSV exportieren</button>\
-<button id="logout">Logout</button>\
-<input type="file" id="file" accept=".json" hidden>\
-</div>\
-<div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><div class="empty" id="empty"></div></div>\
-</main>\
-\
-<dialog id="dlg"><form method="dialog" id="form"><div id="fields"></div>\
-<div class="actions"><button type="button" id="del">L\'f6schen</button><button type="button" id="cancel">Abbrechen</button><button class="primary" value="ok">Speichern</button></div></form></dialog>\
-\
-<script>\
-const SUPABASE_URL = "{\field{\*\fldinst{HYPERLINK "https://gogaeinpeixftxxtemkx.supabase.co/rest/v1/"}}{\fldrslt 
-\f1 https://gogaeinpeixftxxtemkx.supabase.co/rest/v1/}}";\
-const PUBLISHABLE_KEY = "sb_
-\f1\fs26 FBdzY1LGNk3GrH7Optq8XQ__tYVf2nU
-\f0\fs24 ";\
-const db = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY);\
-\
-const STATUS=\{"Geplant":"#98a2b3","Beworben":"#3b82f6","Im Gespr\'e4ch":"#14b8a6","Interview":"#8b5cf6","Angebot":"#22c55e","Absage":"#ef4444","Zur\'fcckgezogen":"#f59e0b"\};\
-const F=[["firma","Unternehmen"],["status","Status"],["position","Position"],["beworben","Beworben am","date"],["kontakt","Letzter Kontakt","date"],["schritt","N\'e4chster Schritt"],["faellig","F\'e4llig am","date"],["link","Link zur Stelle","url"],["notizen","Notizen","area"]];\
-const COLS=["firma","status","beworben","kontakt","schritt","faellig"];\
-const $=id=>document.getElementById(id);\
-const el=(t,p=\{\},...c)=>\{const e=Object.assign(document.createElement(t),p);e.append(...c);return e\};\
-let rows=[],filter="",sort=["firma",1],editing=null,busy=false;\
-\
-const normalizeRow=r=>\{\
-  const out=\{\};\
-  if(r.id)out.id=r.id;\
-  for(const [k] of F)\{\
-    out[k]=r[k]==null?"":String(r[k]);\
-  \}\
-  if(!(out.status in STATUS))out.status="Beworben";\
-  return out;\
-\};\
-\
-const date=s=>s?s.split("-").reverse().join("."):"";\
-const today=()=>\{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)\};\
-const statusSelect=v=>\{const s=el("select");for(const k in STATUS)s.append(el("option",\{value:k,textContent:k\}));s.value=v;return s\};\
-\
-function setStatusText(msg,err=false)\{\
-  $("syncStatus").textContent=msg;\
-  $("syncStatus").style.color=err?"#d92d20":"";\
-\}\
-\
-async function fetchRows()\{\
-  setStatusText("Synchronisiere mit Datenbank\'85");\
-  const \{data,error\}=await db.from("applications").select("*");\
-  if(error)\{setStatusText("Ladefehler: "+error.message,true);return\}\
-  rows=(data||[]).map(normalizeRow);\
-  setStatusText("Aktueller Stand geladen ("+rows.length+" Eintr\'e4ge).");\
-  render();\
-\}\
-\
-async function insertRow(entry)\{\
-  const payload=normalizeRow(entry);\
-  delete payload.id;\
-  const \{data,error\}=await db.from("applications").insert([payload]).select().single();\
-  if(error)throw new Error(error.message);\
-  rows.push(normalizeRow(data));\
-  render();\
-\}\
-\
-async function patchRow(id,changes)\{\
-  const payload=normalizeRow(\{...rows.find(r=>r.id===id),...changes\});\
-  const rowId=payload.id;\
-  delete payload.id;\
-  const \{data,error\}=await db.from("applications").update(payload).eq("id",rowId).select().single();\
-  if(error)throw new Error(error.message);\
-  const idx=rows.findIndex(r=>r.id===rowId);\
-  if(idx>-1)rows[idx]=normalizeRow(data);\
-  render();\
-\}\
-\
-async function removeRow(id)\{\
-  const \{error\}=await db.from("applications").delete().eq("id",id);\
-  if(error)throw new Error(error.message);\
-  rows=rows.filter(r=>r.id!==id);\
-  render();\
-\}\
-\
-function render()\{\
- $("tiles").replaceChildren(...["",...Object.keys(STATUS)].map(k=>\{\
-  const b=el("button",\{className:"tile",type:"button",onclick:()=>\{filter=k;render()\}\},el("b",\{textContent:rows.filter(r=>!k||r.status===k).length\}),el("span",\{textContent:k||"Gesamt"\}));\
-  b.setAttribute("aria-pressed",filter===k);return b\}));\
- $("head").replaceChildren(...COLS.map(c=>el("th",\{textContent:F.find(f=>f[0]===c)[1]+(sort[0]===c?(sort[1]>0?" \uc0\u9650 ":" \u9660 "):""),onclick:()=>\{sort=[c,sort[0]===c?-sort[1]:1];render()\}\})),el("th"));\
- const q=$("q").value.toLowerCase();\
- const list=rows.filter(r=>(!filter||r.status===filter)&&F.some(f=>(r[f[0]]||"").toLowerCase().includes(q)))\
-  .sort((a,b)=>(a[sort[0]]||"").localeCompare(b[sort[0]]||"","de")*sort[1]);\
- $("body").replaceChildren(...list.map(r=>\{\
-  const name=el("td",\{\},el("strong",\{textContent:r.firma\}),el("small",\{textContent:r.position||""\}));\
-  if(/^https?:\\/\\//i.test(r.link||""))name.append(el("a",\{href:r.link,target:"_blank",rel:"noopener",textContent:"Stelle ansehen"\}));\
-  if(r.notizen)name.append(el("small",\{textContent:r.notizen\}));\
-  const s=statusSelect(r.status);s.style.borderLeftColor=STATUS[r.status];\
-  s.onchange=async()=>\{\
-    try\{await patchRow(r.id,\{status:s.value\});setStatusText("Status gespeichert.")\}\
-    catch(e)\{alert("Status-Update fehlgeschlagen: "+e.message);await fetchRows()\}\
-  \};\
-  const late=r.faellig&&r.faellig<=today()&&!["Absage","Zur\'fcckgezogen"].includes(r.status);\
-  return el("tr",\{\},name,el("td",\{\},s),el("td",\{textContent:date(r.beworben)\}),el("td",\{textContent:date(r.kontakt)\}),el("td",\{textContent:r.schritt||""\}),\
-   el("td",\{textContent:date(r.faellig),className:late?"late":""\}),el("td",\{\},el("button",\{textContent:"Bearbeiten",onclick:()=>open(r)\})))\}));\
- $("empty").hidden=list.length>0;\
- $("empty").textContent=rows.length?"Keine Treffer.":"Noch keine Eintr\'e4ge. Lege deine erste Bewerbung mit \'84+ Bewerbung\'93 an oder lade dein Backup.";\
-\}\
-\
-function open(r)\{\
- editing=r;\
- $("fields").replaceChildren(...F.map(([k,l,t])=>\{\
-  const i=k==="status"?statusSelect(r?.status||"Beworben"):t==="area"?el("textarea",\{rows:3\}):el("input",\{type:t||"text"\});\
-  i.name=k;if(k!=="status")i.value=r?.[k]||"";if(k==="firma")i.required=true;\
-  return el("label",\{\},l,i)\}));\
- $("del").hidden=!r;$("dlg").returnValue="";$("dlg").showModal();\
-\}\
-\
-$("form").onsubmit=async ev=>\{\
- ev.preventDefault();\
- if(busy)return;\
- busy=true;\
- const d=Object.fromEntries(new FormData($("form")));\
- try\{\
-  if(editing)\{await patchRow(editing.id,d)\}\
-  else\{await insertRow(d)\}\
-  $("dlg").close();\
-  setStatusText("Gespeichert.");\
- \}catch(e)\{\
-  alert("Speichern fehlgeschlagen: "+e.message);\
- \}finally\{\
-  busy=false;\
- \}\
-\};\
-\
-$("add").onclick=()=>open(null);\
-$("cancel").onclick=()=>$("dlg").close();\
-$("del").onclick=async()=>\{\
- if(!editing||busy)return;\
- if(confirm("Eintrag wirklich l\'f6schen?"))\{\
-  busy=true;\
-  try\{await removeRow(editing.id);$("dlg").close();setStatusText("Eintrag gel\'f6scht.")\}\
-  catch(e)\{alert("L\'f6schen fehlgeschlagen: "+e.message)\}\
-  finally\{busy=false\}\
- \}\
-\};\
-$("q").oninput=render;\
-\
-function download(name,text,type)\{const a=el("a",\{href:URL.createObjectURL(new Blob([text],\{type\})),download:name\});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)\}\
-\
-$("backup").onclick=()=>\{\
- const clean=rows.map((\{id,...rest\})=>rest);\
- download("bewerbungen-backup.json",JSON.stringify(clean,null,1),"application/json");\
-\};\
-\
-$("csv").onclick=()=>\{\
- const q=v=>\{v=String(v||"");if(/^[=+\\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'\};\
- download("bewerbungen.csv","\uc0\u65279 "+[F.map(f=>q(f[1])).join(";"),...rows.map(r=>F.map(f=>q(r[f[0]])).join(";"))].join("\\r\\n"),"text/csv");\
-\};\
-\
-$("load").onclick=()=>$("file").click();\
-$("file").onchange=async e=>\{\
- try\{\
-  const raw=JSON.parse(await e.target.files[0].text());\
-  if(!Array.isArray(raw)||!raw.every(r=>r&&typeof r.firma==="string"&&r.status in STATUS&&Object.values(r).every(v=>v==null||typeof v==="string")))throw 0;\
-  const replace=!rows.length||confirm("Aktuelle Eintr\'e4ge in der Datenbank durch das Backup ersetzen?");\
-  if(!replace)return;\
-  setStatusText("Importiere Backup\'85");\
-  if(rows.length)\{\
-   const ids=rows.map(r=>r.id).filter(Boolean);\
-   if(ids.length)\{\
-    const \{error:delErr\}=await db.from("applications").delete().in("id",ids);\
-    if(delErr)throw new Error(delErr.message);\
-   \}\
-  \}\
-  const imported=raw.map(r=>\{const n=normalizeRow(r);delete n.id;return n\});\
-  if(imported.length)\{\
-   const \{error:insErr\}=await db.from("applications").insert(imported);\
-   if(insErr)throw new Error(insErr.message);\
-  \}\
-  await fetchRows();\
- \}catch(err)\{\
-  alert("Das ist keine g\'fcltige Backup-Datei oder der Import ist fehlgeschlagen."+(err?.message?"\\n"+err.message:""));\
- \}finally\{\
-  e.target.value="";\
- \}\
-\};\
-\
-$("loginForm").onsubmit=async ev=>\{\
- ev.preventDefault();\
- $("authErr").textContent="";\
- const \{error\}=await db.auth.signInWithPassword(\{email:$("email").value.trim(),password:$("password").value\});\
- if(error)\{$("authErr").textContent="Login fehlgeschlagen: "+error.message\}\
-\};\
-\
-$("logout").onclick=async()=>\{\
- await db.auth.signOut();\
-\};\
-\
-db.auth.onAuthStateChange(async(_event,session)=>\{\
- if(session)\{\
-  $("authBox").hidden=true;\
-  $("app").hidden=false;\
-  await fetchRows();\
- \}else\{\
-  rows=[];\
-  $("app").hidden=true;\
-  $("authBox").hidden=false;\
- \}\
-\});\
-\
-document.addEventListener("visibilitychange",async()=>\{\
- if(document.visibilityState==="visible"&&!$("app").hidden)\{\
-  await fetchRows();\
- \}\
-\});\
-</script>\
-</body>\
-</html>\
-```[cite: 1, 2]\
-\
----\
-\
-### 3. So \'fcbernimmst du deine 7 bestehenden Eintr\'e4ge aus dem Backup\
-1. \'d6ffne die aktualisierte HTML-Datei (nachdem du `SUPABASE_URL` und `PUBLISHABLE_KEY` eingetragen hast) und logge dich mit deinem Supabase-User ein.\
-2. Klicke auf **\'84Backup laden\'93** und w\'e4hle deine Datei `bewerbungen-backup.json` aus (mit *Helsing*, *Deutsche Bahn*, *DFNZ*, *IVU Traffic Technologies AG*, *Swissbit*, *BWI* und *Ralph*)[cite: 1].\
-3. Alle Eintr\'e4ge landen in deiner PostgreSQL-Tabelle und sind ab sofort auf MacBook und iPhone synchron verf\'fcgbar.\
-\
-<ElicitationsGroup message="Wie m\'f6chtest du als N\'e4chstes vorgehen?">\
-  <Elicitation label="Datei auf MacBook & iPhone erreichbar machen" query="Wie hoste ich diese HTML-Datei am besten kostenlos im Netz oder auf meiner Synology DS223j, damit ich sie von MacBook und iPhone \'f6ffnen kann?"/>\
-  <Elicitation label="iPhone-Ansicht & Home-Screen-App optimieren" query="Optimiere das HTML und CSS so, dass der Bewerbungstracker auf dem iPhone gut bedienbar ist und als Home-Screen-App funktioniert."/>\
-  <Elicitation label="Kalender & E-Mails anbinden" query="Zeige mir, wie ich F\'e4lligkeiten/Gespr\'e4che in meinen Kalender \'fcbernehme und relevante E-Mails mit meinen Bewerbungen verkn\'fcpfe."/>\
-</ElicitationsGroup>}
+<main id="app" hidden>
+<h1>Bewerbungs-Tracker</h1>
+<p class="sub" id="syncStatus">Mit Datenbank verbunden – Änderungen sind auf allen Geräten sofort aktuell.</p>
+<div class="tiles" id="tiles"></div>
+<div class="bar">
+<button class="primary" id="add">+ Bewerbung</button>
+<input id="q" type="search" placeholder="Suchen…" aria-label="Suchen">
+<button id="backup">Backup speichern</button>
+<button id="load">Backup laden</button>
+<button id="csv">Als CSV exportieren</button>
+<button id="logout">Logout</button>
+<input type="file" id="file" accept=".json" hidden>
+</div>
+<div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><div class="empty" id="empty"></div></div>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="form"><div id="fields"></div>
+<div class="actions"><button type="button" id="del">Löschen</button><button type="button" id="cancel">Abbrechen</button><button class="primary" value="ok">Speichern</button></div></form></dialog>
+
+<script>
+const SUPABASE_URL = "https://gogaeinpeixftxxtemkx.supabase.co/rest/v1/";
+const PUBLISHABLE_KEY = "sb_FBdzY1LGNk3GrH7Optq8XQ__tYVf2nU";
+const db = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY);
+
+const STATUS={"Geplant":"#98a2b3","Beworben":"#3b82f6","Im Gespräch":"#14b8a6","Interview":"#8b5cf6","Angebot":"#22c55e","Absage":"#ef4444","Zurückgezogen":"#f59e0b"};
+const F=[["firma","Unternehmen"],["status","Status"],["position","Position"],["beworben","Beworben am","date"],["kontakt","Letzter Kontakt","date"],["schritt","Nächster Schritt"],["faellig","Fällig am","date"],["link","Link zur Stelle","url"],["notizen","Notizen","area"]];
+const COLS=["firma","status","beworben","kontakt","schritt","faellig"];
+const $=id=>document.getElementById(id);
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+let rows=[],filter="",sort=["firma",1],editing=null,busy=false;
+
+const normalizeRow=r=>{
+  const out={};
+  if(r.id)out.id=r.id;
+  for(const [k] of F){
+    out[k]=r[k]==null?"":String(r[k]);
+  }
+  if(!(out.status in STATUS))out.status="Beworben";
+  return out;
+};
+
+const date=s=>s?s.split("-").reverse().join("."):"";
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const statusSelect=v=>{const s=el("select");for(const k in STATUS)s.append(el("option",{value:k,textContent:k}));s.value=v;return s};
+
+function setStatusText(msg,err=false){
+  $("syncStatus").textContent=msg;
+  $("syncStatus").style.color=err?"#d92d20":"";
+}
+
+async function fetchRows(){
+  setStatusText("Synchronisiere mit Datenbank…");
+  const {data,error}=await db.from("applications").select("*");
+  if(error){setStatusText("Ladefehler: "+error.message,true);return}
+  rows=(data||[]).map(normalizeRow);
+  setStatusText("Aktueller Stand geladen ("+rows.length+" Einträge).");
+  render();
+}
+
+async function insertRow(entry){
+  const payload=normalizeRow(entry);
+  delete payload.id;
+  const {data,error}=await db.from("applications").insert([payload]).select().single();
+  if(error)throw new Error(error.message);
+  rows.push(normalizeRow(data));
+  render();
+}
+
+async function patchRow(id,changes){
+  const payload=normalizeRow({...rows.find(r=>r.id===id),...changes});
+  const rowId=payload.id;
+  delete payload.id;
+  const {data,error}=await db.from("applications").update(payload).eq("id",rowId).select().single();
+  if(error)throw new Error(error.message);
+  const idx=rows.findIndex(r=>r.id===rowId);
+  if(idx>-1)rows[idx]=normalizeRow(data);
+  render();
+}
+
+async function removeRow(id){
+  const {error}=await db.from("applications").delete().eq("id",id);
+  if(error)throw new Error(error.message);
+  rows=rows.filter(r=>r.id!==id);
+  render();
+}
+
+function render(){
+ $("tiles").replaceChildren(...["",...Object.keys(STATUS)].map(k=>{
+  const b=el("button",{className:"tile",type:"button",onclick:()=>{filter=k;render()}},el("b",{textContent:rows.filter(r=>!k||r.status===k).length}),el("span",{textContent:k||"Gesamt"}));
+  b.setAttribute("aria-pressed",filter===k);return b}));
+ $("head").replaceChildren(...COLS.map(c=>el("th",{textContent:F.find(f=>f[0]===c)[1]+(sort[0]===c?(sort[1]>0?" ▲":" ▼"):""),onclick:()=>{sort=[c,sort[0]===c?-sort[1]:1];render()}})),el("th"));
+ const q=$("q").value.toLowerCase();
+ const list=rows.filter(r=>(!filter||r.status===filter)&&F.some(f=>(r[f[0]]||"").toLowerCase().includes(q)))
+  .sort((a,b)=>(a[sort[0]]||"").localeCompare(b[sort[0]]||"","de")*sort[1]);
+ $("body").replaceChildren(...list.map(r=>{
+  const name=el("td",{},el("strong",{textContent:r.firma}),el("small",{textContent:r.position||""}));
+  if(/^https?:\/\//i.test(r.link||""))name.append(el("a",{href:r.link,target:"_blank",rel:"noopener",textContent:"Stelle ansehen"}));
+  if(r.notizen)name.append(el("small",{textContent:r.notizen}));
+  const s=statusSelect(r.status);s.style.borderLeftColor=STATUS[r.status];
+  s.onchange=async()=>{
+    try{await patchRow(r.id,{status:s.value});setStatusText("Status gespeichert.")}
+    catch(e){alert("Status-Update fehlgeschlagen: "+e.message);await fetchRows()}
+  };
+  const late=r.faellig&&r.faellig<=today()&&!["Absage","Zurückgezogen"].includes(r.status);
+  return el("tr",{},name,el("td",{},s),el("td",{textContent:date(r.beworben)}),el("td",{textContent:date(r.kontakt)}),el("td",{textContent:r.schritt||""}),
+   el("td",{textContent:date(r.faellig),className:late?"late":""}),el("td",{},el("button",{textContent:"Bearbeiten",onclick:()=>open(r)})))}));
+ $("empty").hidden=list.length>0;
+ $("empty").textContent=rows.length?"Keine Treffer.":"Noch keine Einträge. Lege deine erste Bewerbung mit „+ Bewerbung“ an oder lade dein Backup.";
+}
+
+function open(r){
+ editing=r;
+ $("fields").replaceChildren(...F.map(([k,l,t])=>{
+  const i=k==="status"?statusSelect(r?.status||"Beworben"):t==="area"?el("textarea",{rows:3}):el("input",{type:t||"text"});
+  i.name=k;if(k!=="status")i.value=r?.[k]||"";if(k==="firma")i.required=true;
+  return el("label",{},l,i)}));
+ $("del").hidden=!r;$("dlg").returnValue="";$("dlg").showModal();
+}
+
+$("form").onsubmit=async ev=>{
+ ev.preventDefault();
+ if(busy)return;
+ busy=true;
+ const d=Object.fromEntries(new FormData($("form")));
+ try{
+  if(editing){await patchRow(editing.id,d)}
+  else{await insertRow(d)}
+  $("dlg").close();
+  setStatusText("Gespeichert.");
+ }catch(e){
+  alert("Speichern fehlgeschlagen: "+e.message);
+ }finally{
+  busy=false;
+ }
+};
+
+$("add").onclick=()=>open(null);
+$("cancel").onclick=()=>$("dlg").close();
+$("del").onclick=async()=>{
+ if(!editing||busy)return;
+ if(confirm("Eintrag wirklich löschen?")){
+  busy=true;
+  try{await removeRow(editing.id);$("dlg").close();setStatusText("Eintrag gelöscht.")}
+  catch(e){alert("Löschen fehlgeschlagen: "+e.message)}
+  finally{busy=false}
+ }
+};
+$("q").oninput=render;
+
+function download(name,text,type){const a=el("a",{href:URL.createObjectURL(new Blob([text],{type})),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+
+$("backup").onclick=()=>{
+ const clean=rows.map(({id,...rest})=>rest);
+ download("bewerbungen-backup.json",JSON.stringify(clean,null,1),"application/json");
+};
+
+$("csv").onclick=()=>{
+ const q=v=>{v=String(v||"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+ download("bewerbungen.csv","﻿"+[F.map(f=>q(f[1])).join(";"),...rows.map(r=>F.map(f=>q(r[f[0]])).join(";"))].join("\r\n"),"text/csv");
+};
+
+$("load").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+ try{
+  const raw=JSON.parse(await e.target.files[0].text());
+  if(!Array.isArray(raw)||!raw.every(r=>r&&typeof r.firma==="string"&&r.status in STATUS&&Object.values(r).every(v=>v==null||typeof v==="string")))throw 0;
+  const replace=!rows.length||confirm("Aktuelle Einträge in der Datenbank durch das Backup ersetzen?");
+  if(!replace)return;
+  setStatusText("Importiere Backup…");
+  if(rows.length){
+   const ids=rows.map(r=>r.id).filter(Boolean);
+   if(ids.length){
+    const {error:delErr}=await db.from("applications").delete().in("id",ids);
+    if(delErr)throw new Error(delErr.message);
+   }
+  }
+  const imported=raw.map(r=>{const n=normalizeRow(r);delete n.id;return n});
+  if(imported.length){
+   const {error:insErr}=await db.from("applications").insert(imported);
+   if(insErr)throw new Error(insErr.message);
+  }
+  await fetchRows();
+ }catch(err){
+  alert("Das ist keine gültige Backup-Datei oder der Import ist fehlgeschlagen."+(err?.message?"\n"+err.message:""));
+ }finally{
+  e.target.value="";
+ }
+};
+
+$("loginForm").onsubmit=async ev=>{
+ ev.preventDefault();
+ $("authErr").textContent="";
+ const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){$("authErr").textContent="Login fehlgeschlagen: "+error.message}
+};
+
+$("logout").onclick=async()=>{
+ await db.auth.signOut();
+};
+
+db.auth.onAuthStateChange(async(_event,session)=>{
+ if(session){
+  $("authBox").hidden=true;
+  $("app").hidden=false;
+  await fetchRows();
+ }else{
+  rows=[];
+  $("app").hidden=true;
+  $("authBox").hidden=false;
+ }
+});
+
+document.addEventListener("visibilitychange",async()=>{
+ if(document.visibilityState==="visible"&&!$("app").hidden){
+  await fetchRows();
+ }
+});
+</script>
+</body>
+</html>
+```[cite: 1, 2]
+
+---
+
+### 3. So übernimmst du deine 7 bestehenden Einträge aus dem Backup
+1. Öffne die aktualisierte HTML-Datei (nachdem du `SUPABASE_URL` und `PUBLISHABLE_KEY` eingetragen hast) und logge dich mit deinem Supabase-User ein.
+2. Klicke auf **„Backup laden“** und wähle deine Datei `bewerbungen-backup.json` aus (mit *Helsing*, *Deutsche Bahn*, *DFNZ*, *IVU Traffic Technologies AG*, *Swissbit*, *BWI* und *Ralph*)[cite: 1].
+3. Alle Einträge landen in deiner PostgreSQL-Tabelle und sind ab sofort auf MacBook und iPhone synchron verfügbar.
+
+<ElicitationsGroup message="Wie möchtest du als Nächstes vorgehen?">
+  <Elicitation label="Datei auf MacBook & iPhone erreichbar machen" query="Wie hoste ich diese HTML-Datei am besten kostenlos im Netz oder auf meiner Synology DS223j, damit ich sie von MacBook und iPhone öffnen kann?"/>
+  <Elicitation label="iPhone-Ansicht & Home-Screen-App optimieren" query="Optimiere das HTML und CSS so, dass der Bewerbungstracker auf dem iPhone gut bedienbar ist und als Home-Screen-App funktioniert."/>
+  <Elicitation label="Kalender & E-Mails anbinden" query="Zeige mir, wie ich Fälligkeiten/Gespräche in meinen Kalender übernehme und relevante E-Mails mit meinen Bewerbungen verknüpfe."/>
+</ElicitationsGroup>

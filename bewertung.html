@@ -187,7 +187,9 @@ $("analyzeBtn").onclick = async () => {
 };
 
 $("downloadDocxBtn").onclick = async () => {
-  if (!lastResult?.cv_daten) return;
+  if (!lastResult?.cv_daten) {
+    return alert("Keine CV-Daten in der Antwort gefunden. Bitte Stelle zuerst auswerten.");
+  }
   const cv = lastResult.cv_daten;
   const { Document, Packer, Paragraph, TextRun, BorderStyle } = window.docx;
 
@@ -213,65 +215,100 @@ $("downloadDocxBtn").onclick = async () => {
       spacing: { after: 40 }
     }),
     new Paragraph({
-      children: [new TextRun({ text: cv.contact || "", color: MUTED, size: 19, font: FONT })],
+      children: [new TextRun({ text: cv.contact || cv.kontakt || "", color: MUTED, size: 19, font: FONT })],
       spacing: { after: 160 }
     }),
     sectionTitle("Executive Profile"),
     new Paragraph({
-      children: [new TextRun({ text: cv.executive_profile || "", color: DARK, size: 20, font: FONT })],
+      children: [new TextRun({ text: cv.executive_profile || cv.profil || "", color: DARK, size: 20, font: FONT })],
       spacing: { after: 120, line: 264 }
-    }),
-    sectionTitle("Core Leadership & Technical Competencies")
+    })
   ];
 
-  for (const comp of (cv.competencies || [])) {
-    children.push(
-      new Paragraph({
-        children: [
-          new TextRun({ text: `${comp.label || ""}: `, bold: true, color: DARK, size: 20, font: FONT }),
-          new TextRun({ text: comp.text || "", color: DARK, size: 20, font: FONT })
-        ],
-        bullet: { level: 0 },
-        spacing: { after: 50, line: 252 }
-      })
-    );
-  }
-
-  children.push(sectionTitle("Professional Experience"));
-
-  for (const item of (cv.experience || [])) {
-    children.push(
-      new Paragraph({
-        children: [new TextRun({ text: item.header || "", bold: true, color: DARK, size: 21, font: FONT })],
-        spacing: { before: 120, after: 50 }
-      })
-    );
-    for (const b of (item.bullets || [])) {
+  if (Array.isArray(cv.competencies) && cv.competencies.length) {
+    children.push(sectionTitle("Core Leadership & Technical Competencies"));
+    for (const comp of cv.competencies) {
       children.push(
         new Paragraph({
           children: [
-            new TextRun({ text: b.lead || "", bold: true, color: DARK, size: 20, font: FONT }),
-            new TextRun({ text: b.body || "", color: DARK, size: 20, font: FONT })
+            new TextRun({ text: `${comp.label || ""}: `, bold: true, color: DARK, size: 20, font: FONT }),
+            new TextRun({ text: comp.text || "", color: DARK, size: 20, font: FONT })
           ],
           bullet: { level: 0 },
-          spacing: { after: 45, line: 252 }
+          spacing: { after: 50, line: 252 }
         })
       );
     }
   }
 
-  children.push(sectionTitle("Education, Methods & Languages"));
+  children.push(sectionTitle("Professional Experience"));
 
-  for (const row of (cv.education_and_meta || [])) {
+  const expList = cv.experience || cv.erfahrung || [];
+  for (const item of expList) {
+    const headerText = item.header || `${item.rolle || ""} | ${item.unternehmen || ""} (${item.zeitraum || ""})`;
     children.push(
       new Paragraph({
-        children: [
-          new TextRun({ text: `${row.label || ""}: `, bold: true, color: DARK, size: 20, font: FONT }),
-          new TextRun({ text: row.text || "", color: DARK, size: 20, font: FONT })
-        ],
-        spacing: { after: 55, line: 252 }
+        children: [new TextRun({ text: headerText, bold: true, color: DARK, size: 21, font: FONT })],
+        spacing: { before: 120, after: 50 }
       })
     );
+    for (const b of (item.bullets || [])) {
+      if (typeof b === "string") {
+        children.push(
+          new Paragraph({
+            children: [new TextRun({ text: b, color: DARK, size: 20, font: FONT })],
+            bullet: { level: 0 },
+            spacing: { after: 45, line: 252 }
+          })
+        );
+      } else {
+        children.push(
+          new Paragraph({
+            children: [
+              new TextRun({ text: b.lead || "", bold: true, color: DARK, size: 20, font: FONT }),
+              new TextRun({ text: b.body || "", color: DARK, size: 20, font: FONT })
+            ],
+            bullet: { level: 0 },
+            spacing: { after: 45, line: 252 }
+          })
+        );
+      }
+    }
+  }
+
+  children.push(sectionTitle("Education, Methods & Languages"));
+
+  if (Array.isArray(cv.education_and_meta) && cv.education_and_meta.length) {
+    for (const row of cv.education_and_meta) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({ text: `${row.label || ""}: `, bold: true, color: DARK, size: 20, font: FONT }),
+            new TextRun({ text: row.text || "", color: DARK, size: 20, font: FONT })
+          ],
+          spacing: { after: 55, line: 252 }
+        })
+      );
+    }
+  } else {
+    for (const edu of (cv.ausbildung || [])) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({ text: `${edu.abschluss || ""} — ${edu.institution || ""} (${edu.zeitraum || ""})`, color: DARK, size: 20, font: FONT })
+          ],
+          spacing: { after: 55 }
+        })
+      );
+    }
+    if (Array.isArray(cv.skills) && cv.skills.length) {
+      children.push(
+        new Paragraph({
+          children: [new TextRun({ text: cv.skills.join(" • "), color: DARK, size: 20, font: FONT })],
+          spacing: { after: 55 }
+        })
+      );
+    }
   }
 
   const doc = new Document({

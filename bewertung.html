@@ -30,7 +30,6 @@ li{margin-bottom:6px}
 details{margin-top:10px;font-size:13px;color:var(--muted)}
 summary{cursor:pointer}
 </style>
-<!-- Supabase, Mammoth (liest .docx vom Synology-Ordner), docx (erzeugt Word-Datei) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
@@ -45,7 +44,6 @@ summary{cursor:pointer}
     <a href="index.html" style="text-decoration:none"><button type="button">← Zurück zum Tracker</button></a>
   </div>
 
-  <!-- 1. Basis-Lebenslauf aus Synology Drive Ordner -->
   <div class="card">
     <div class="row" style="justify-content:space-between">
       <div>
@@ -59,7 +57,6 @@ summary{cursor:pointer}
     </div>
   </div>
 
-  <!-- 2. Stellenanzeige eingeben -->
   <div class="card">
     <strong>2. Stellenanzeige analysieren</strong>
     <label style="margin-top:12px">Link zur Stellenanzeige
@@ -77,7 +74,6 @@ summary{cursor:pointer}
     <div class="status" id="evalStatus"></div>
   </div>
 
-  <!-- 3. Ergebnis -->
   <div class="card" id="resultCard" hidden>
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div>
@@ -116,7 +112,6 @@ function updateCvUI() {
 }
 updateCvUI();
 
-// Login-Check (nutzt dieselbe Session wie index.html)
 db.auth.onAuthStateChange((_ev, session) => {
   if (!session) {
     window.location.href = "index.html";
@@ -125,7 +120,6 @@ db.auth.onAuthStateChange((_ev, session) => {
   }
 });
 
-// Basis-CV einlesen (.docx oder .txt)
 $("pickCvBtn").onclick = () => $("cvFile").click();
 $("cvFile").onchange = async e => {
   const file = e.target.files[0];
@@ -147,7 +141,6 @@ $("cvFile").onchange = async e => {
   }
 };
 
-// Stellenbewertung über Supabase Edge Function + Gemini
 $("analyzeBtn").onclick = async () => {
   const jobUrl = $("jobUrl").value.trim();
   const jobTextManual = $("jobTextManual").value.trim();
@@ -193,70 +186,112 @@ $("analyzeBtn").onclick = async () => {
   }
 };
 
-// Angepasstes CV als Word-Datei (.docx) generieren -> im Synology Drive Ordner speichern
 $("downloadDocxBtn").onclick = async () => {
   if (!lastResult?.cv_daten) return;
   const cv = lastResult.cv_daten;
-  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = window.docx;
+  const { Document, Packer, Paragraph, TextRun, BorderStyle } = window.docx;
+
+  const ACCENT = "1E3A8A";
+  const DARK = "1C2330";
+  const MUTED = "5A6475";
+  const FONT = "Calibri";
+
+  const sectionTitle = (title) =>
+    new Paragraph({
+      children: [new TextRun({ text: title.toUpperCase(), bold: true, color: ACCENT, size: 21, font: FONT })],
+      border: { bottom: { color: ACCENT, space: 3, style: BorderStyle.SINGLE, size: 6 } },
+      spacing: { before: 220, after: 100 }
+    });
 
   const children = [
     new Paragraph({
-      children: [new TextRun({ text: cv.name || "Lebenslauf", bold: true, size: 32 })],
-      spacing: { after: 80 }
+      children: [new TextRun({ text: cv.name || "DEJAN DUKIĆ", bold: true, color: DARK, size: 32, font: FONT })],
+      spacing: { after: 40 }
     }),
     new Paragraph({
-      children: [new TextRun({ text: cv.kontakt || "", color: "555555", size: 20 })],
-      spacing: { after: 240 }
+      children: [new TextRun({ text: cv.headline || "", bold: true, color: ACCENT, size: 21, font: FONT })],
+      spacing: { after: 40 }
     }),
-    new Paragraph({ text: "PROFIL", heading: HeadingLevel.HEADING_2, spacing: { before: 120, after: 80 } }),
-    new Paragraph({ text: cv.profil || "", spacing: { after: 200 } }),
-    new Paragraph({ text: "BERUFSERFAHRUNG", heading: HeadingLevel.HEADING_2, spacing: { before: 120, after: 80 } })
+    new Paragraph({
+      children: [new TextRun({ text: cv.contact || "", color: MUTED, size: 19, font: FONT })],
+      spacing: { after: 160 }
+    }),
+    sectionTitle("Executive Profile"),
+    new Paragraph({
+      children: [new TextRun({ text: cv.executive_profile || "", color: DARK, size: 20, font: FONT })],
+      spacing: { after: 120, line: 264 }
+    }),
+    sectionTitle("Core Leadership & Technical Competencies")
   ];
 
-  for (const job of (cv.erfahrung || [])) {
+  for (const comp of (cv.competencies || [])) {
     children.push(
       new Paragraph({
         children: [
-          new TextRun({ text: `${job.rolle} | ${job.unternehmen}`, bold: true }),
-          new TextRun({ text: `  (${job.zeitraum})`, color: "666666" })
+          new TextRun({ text: `${comp.label || ""}: `, bold: true, color: DARK, size: 20, font: FONT }),
+          new TextRun({ text: comp.text || "", color: DARK, size: 20, font: FONT })
         ],
-        spacing: { before: 120, after: 40 }
+        bullet: { level: 0 },
+        spacing: { after: 50, line: 252 }
       })
     );
-    for (const b of (job.bullets || [])) {
-      children.push(new Paragraph({ text: b, bullet: { level: 0 }, spacing: { after: 40 } }));
+  }
+
+  children.push(sectionTitle("Professional Experience"));
+
+  for (const item of (cv.experience || [])) {
+    children.push(
+      new Paragraph({
+        children: [new TextRun({ text: item.header || "", bold: true, color: DARK, size: 21, font: FONT })],
+        spacing: { before: 120, after: 50 }
+      })
+    );
+    for (const b of (item.bullets || [])) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({ text: b.lead || "", bold: true, color: DARK, size: 20, font: FONT }),
+            new TextRun({ text: b.body || "", color: DARK, size: 20, font: FONT })
+          ],
+          bullet: { level: 0 },
+          spacing: { after: 45, line: 252 }
+        })
+      );
     }
   }
 
-  children.push(new Paragraph({ text: "AUSBILDUNG", heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 80 } }));
-  for (const edu of (cv.ausbildung || [])) {
+  children.push(sectionTitle("Education, Methods & Languages"));
+
+  for (const row of (cv.education_and_meta || [])) {
     children.push(
       new Paragraph({
         children: [
-          new TextRun({ text: `${edu.abschluss} – ${edu.institution}`, bold: true }),
-          new TextRun({ text: ` (${edu.zeitraum})`, color: "666666" })
+          new TextRun({ text: `${row.label || ""}: `, bold: true, color: DARK, size: 20, font: FONT }),
+          new TextRun({ text: row.text || "", color: DARK, size: 20, font: FONT })
         ],
-        spacing: { after: 60 }
+        spacing: { after: 55, line: 252 }
       })
     );
   }
 
-  children.push(new Paragraph({ text: "KENNTNISSE & SKILLS", heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 80 } }));
-  children.push(new Paragraph({ text: (cv.skills || []).join(" • ") }));
+  const doc = new Document({
+    sections: [{
+      properties: {
+        page: { margin: { top: 800, right: 850, bottom: 800, left: 850 } }
+      },
+      children
+    }]
+  });
 
-  const doc = new Document({ sections: [{ children }] });
   const blob = await Packer.toBlob(doc);
-  const safeCompany = (lastResult.firma || "Unternehmen").replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, "_");
-  const filename = `CV_${safeCompany}_${new Date().toISOString().slice(0, 10)}.docx`;
-
+  const safeCompany = (lastResult.firma || "Company").replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, "_");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = filename;
+  a.download = `Dejan_Dukic_CV_${safeCompany}_${new Date().toISOString().slice(0, 10)}.docx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
-// Optionaler Komfort: Stelle direkt als "Geplant" in deine Supabase-Tabelle übernehmen
 $("saveTrackerBtn").onclick = async () => {
   if (!lastResult) return;
   $("saveTrackerBtn").disabled = true;

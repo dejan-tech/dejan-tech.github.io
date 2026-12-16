@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stellenbewertung – Bewerbungs-Tracker</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--muted:#667085;--line:#e3e6ec;--acc:#2457d6;--ok:#16a34a;--warn:#d97706;--bad:#d92d20}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--fg:#e8eaf0;--muted:#9aa3b2;--line:#2c323d;--acc:#7aa2ff;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding:24px 16px}
+main{max-width:960px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+h1{margin:0;font-size:24px}
+.sub{margin:4px 0 0;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:12px}
+input[type=url],textarea{display:block;width:100%;margin-top:4px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:inherit}
+button{font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.score-badge{font-size:28px;font-weight:700;padding:8px 16px;border-radius:10px;border:2px solid var(--acc);display:inline-block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:680px){.grid{grid-template-columns:1fr}}
+ul{margin:6px 0 0;padding-left:20px}
+li{margin-bottom:6px}
+.status{font-size:13px;color:var(--muted);margin-top:10px}
+.err{color:var(--bad);font-weight:500}
+details{margin-top:10px;font-size:13px;color:var(--muted)}
+summary{cursor:pointer}
+</style>
+<!-- Supabase, Mammoth (liest .docx vom Synology-Ordner), docx (erzeugt Word-Datei) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+</head>
+<body>
+<main id="app" hidden>
+  <div class="top">
+    <div>
+      <h1>Stellenbewertung & CV-Generator</h1>
+      <p class="sub">Prüfe deine Passung per Gemini KI und erstelle ein angepasstes Word-CV.</p>
+    </div>
+    <a href="index.html" style="text-decoration:none"><button type="button">← Zurück zum Tracker</button></a>
+  </div>
+
+  <!-- 1. Basis-Lebenslauf aus Synology Drive Ordner -->
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <strong>1. Basis-Lebenslauf (Synology Drive)</strong>
+        <div class="status" id="cvStatus">Kein Lebenslauf geladen.</div>
+      </div>
+      <div>
+        <button type="button" id="pickCvBtn">CV-Datei wählen (.docx / .txt)</button>
+        <input type="file" id="cvFile" accept=".docx,.txt" hidden>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Stellenanzeige eingeben -->
+  <div class="card">
+    <strong>2. Stellenanzeige analysieren</strong>
+    <label style="margin-top:12px">Link zur Stellenanzeige
+      <input type="url" id="jobUrl" placeholder="https://jobs.beispiel.de/stelle-123">
+    </label>
+    <details>
+      <summary>Optional: Stellentext manuell einfügen (falls Link-Zugriff blockiert ist)</summary>
+      <textarea id="jobTextManual" rows="5" placeholder="Hier den Text der Stellenanzeige einfügen..."></textarea>
+    </details>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="analyzeBtn">Stelle auswerten</button>
+      <button id="downloadDocxBtn" disabled>CV in Word generieren (.docx)</button>
+      <button id="saveTrackerBtn" disabled>Als „Geplant“ in Tracker speichern</button>
+    </div>
+    <div class="status" id="evalStatus"></div>
+  </div>
+
+  <!-- 3. Ergebnis -->
+  <div class="card" id="resultCard" hidden>
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <h2 id="resTitle" style="margin:0 0 4px;font-size:20px"></h2>
+        <p id="resSummary" style="margin:0;color:var(--muted)"></p>
+      </div>
+      <div class="score-badge" id="resScore">– %</div>
+    </div>
+    <div class="grid">
+      <div>
+        <strong style="color:var(--ok)">✓ Stärken & Match</strong>
+        <ul id="resPros"></ul>
+      </div>
+      <div>
+        <strong style="color:var(--warn)">! Lücken & Optimierungspotenzial</strong>
+        <ul id="resCons"></ul>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://gogaeinpeixftxxtemkx.supabase.co";
+const PUBLISHABLE_KEY = "sb_publishable_FBdzY1LGNk3GrH7Optq8XQ__tYVf2nU";
+const db = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY);
+
+const $ = id => document.getElementById(id);
+let cvText = localStorage.getItem("master_cv_text") || "";
+let cvFileName = localStorage.getItem("master_cv_name") || "";
+let lastResult = null;
+
+function updateCvUI() {
+  if (cvText) {
+    $("cvStatus").textContent = `Geladen: ${cvFileName} (${cvText.length} Zeichen im Browser zwischengespeichert)`;
+  }
+}
+updateCvUI();
+
+// Login-Check (nutzt dieselbe Session wie index.html)
+db.auth.onAuthStateChange((_ev, session) => {
+  if (!session) {
+    window.location.href = "index.html";
+  } else {
+    $("app").hidden = false;
+  }
+});
+
+// Basis-CV einlesen (.docx oder .txt)
+$("pickCvBtn").onclick = () => $("cvFile").click();
+$("cvFile").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    if (file.name.endsWith(".docx")) {
+      const arrayBuffer = await file.arrayBuffer();
+      const res = await mammoth.extractRawText({ arrayBuffer });
+      cvText = res.value;
+    } else {
+      cvText = await file.text();
+    }
+    cvFileName = file.name;
+    localStorage.setItem("master_cv_text", cvText);
+    localStorage.setItem("master_cv_name", cvFileName);
+    updateCvUI();
+  } catch (err) {
+    alert("Fehler beim Lesen der CV-Datei: " + err.message);
+  }
+};
+
+// Stellenbewertung über Supabase Edge Function + Gemini
+$("analyzeBtn").onclick = async () => {
+  const jobUrl = $("jobUrl").value.trim();
+  const jobTextManual = $("jobTextManual").value.trim();
+
+  if (!cvText) return alert("Bitte wähle zuerst deinen Basis-Lebenslauf aus.");
+  if (!jobUrl && !jobTextManual) return alert("Bitte gib einen Link zur Stelle ein oder füge den Text ein.");
+
+  $("analyzeBtn").disabled = true;
+  $("downloadDocxBtn").disabled = true;
+  $("saveTrackerBtn").disabled = true;
+  $("evalStatus").className = "status";
+  $("evalStatus").textContent = "Lese Stellenanzeige aus und bewerte mit Gemini…";
+
+  try {
+    const { data, error } = await db.functions.invoke("evaluate-job", {
+      body: { jobUrl, jobTextManual, cvText }
+    });
+
+    if (error) throw new Error(error.message);
+    if (data.error) throw new Error(data.error);
+
+    lastResult = data;
+    $("resTitle").textContent = `${data.position || "Position"} – ${data.firma || "Unternehmen"}`;
+    $("resSummary").textContent = data.kurzfazit || "";
+    $("resScore").textContent = `${data.score ?? 0} %`;
+
+    $("resPros").replaceChildren(...(data.staerken || []).map(s => {
+      const li = document.createElement("li"); li.textContent = s; return li;
+    }));
+    $("resCons").replaceChildren(...(data.luecken || []).map(l => {
+      const li = document.createElement("li"); li.textContent = l; return li;
+    }));
+
+    $("resultCard").hidden = false;
+    $("downloadDocxBtn").disabled = false;
+    $("saveTrackerBtn").disabled = false;
+    $("evalStatus").textContent = "Auswertung abgeschlossen.";
+  } catch (err) {
+    $("evalStatus").className = "status err";
+    $("evalStatus").textContent = "Fehler: " + err.message;
+  } finally {
+    $("analyzeBtn").disabled = false;
+  }
+};
+
+// Angepasstes CV als Word-Datei (.docx) generieren -> im Synology Drive Ordner speichern
+$("downloadDocxBtn").onclick = async () => {
+  if (!lastResult?.cv_daten) return;
+  const cv = lastResult.cv_daten;
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = window.docx;
+
+  const children = [
+    new Paragraph({
+      children: [new TextRun({ text: cv.name || "Lebenslauf", bold: true, size: 32 })],
+      spacing: { after: 80 }
+    }),
+    new Paragraph({
+      children: [new TextRun({ text: cv.kontakt || "", color: "555555", size: 20 })],
+      spacing: { after: 240 }
+    }),
+    new Paragraph({ text: "PROFIL", heading: HeadingLevel.HEADING_2, spacing: { before: 120, after: 80 } }),
+    new Paragraph({ text: cv.profil || "", spacing: { after: 200 } }),
+    new Paragraph({ text: "BERUFSERFAHRUNG", heading: HeadingLevel.HEADING_2, spacing: { before: 120, after: 80 } })
+  ];
+
+  for (const job of (cv.erfahrung || [])) {
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({ text: `${job.rolle} | ${job.unternehmen}`, bold: true }),
+          new TextRun({ text: `  (${job.zeitraum})`, color: "666666" })
+        ],
+        spacing: { before: 120, after: 40 }
+      })
+    );
+    for (const b of (job.bullets || [])) {
+      children.push(new Paragraph({ text: b, bullet: { level: 0 }, spacing: { after: 40 } }));
+    }
+  }
+
+  children.push(new Paragraph({ text: "AUSBILDUNG", heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 80 } }));
+  for (const edu of (cv.ausbildung || [])) {
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({ text: `${edu.abschluss} – ${edu.institution}`, bold: true }),
+          new TextRun({ text: ` (${edu.zeitraum})`, color: "666666" })
+        ],
+        spacing: { after: 60 }
+      })
+    );
+  }
+
+  children.push(new Paragraph({ text: "KENNTNISSE & SKILLS", heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 80 } }));
+  children.push(new Paragraph({ text: (cv.skills || []).join(" • ") }));
+
+  const doc = new Document({ sections: [{ children }] });
+  const blob = await Packer.toBlob(doc);
+  const safeCompany = (lastResult.firma || "Unternehmen").replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, "_");
+  const filename = `CV_${safeCompany}_${new Date().toISOString().slice(0, 10)}.docx`;
+
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// Optionaler Komfort: Stelle direkt als "Geplant" in deine Supabase-Tabelle übernehmen
+$("saveTrackerBtn").onclick = async () => {
+  if (!lastResult) return;
+  $("saveTrackerBtn").disabled = true;
+  const { error } = await db.from("applications").insert([{
+    firma: lastResult.firma || "Unbekannt",
+    position: lastResult.position || "",
+    status: "Geplant",
+    link: $("jobUrl").value.trim(),
+    notizen: `KI-Match: ${lastResult.score}% – ${lastResult.kurzfazit}`
+  }]);
+  if (error) {
+    alert("Speichern fehlgeschlagen: " + error.message);
+    $("saveTrackerBtn").disabled = false;
+  } else {
+    $("evalStatus").textContent = "Stelle wurde als 'Geplant' im Bewerbungs-Tracker gespeichert!";
+  }
+};
+</script>
+</body>
+</html>

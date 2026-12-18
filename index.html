@@ -37,8 +37,13 @@ th{font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}
 tr:last-child td{border-bottom:0}
 td small{display:block;color:var(--muted);white-space:pre-wrap}
 td select{padding:3px 6px;border-left-width:6px}
+.note-cell{min-width:200px;max-width:300px}
+.note-view{white-space:pre-wrap;word-break:break-word;cursor:text;min-height:36px;padding:4px 6px;border-radius:6px}
+.note-view:hover{background:rgba(122,162,255,.08)}
+.note-view:empty::before{content:"Notiz oder Link…";color:var(--muted)}
+.note-view a{color:var(--acc);text-decoration:underline}
 td textarea.note-edit{width:100%;min-width:180px;min-height:54px;padding:5px 7px;font-size:13px;resize:vertical}
-.note-msg{display:block;font-size:11px;color:var(--muted);min-height:14px}  
+.note-msg{display:block;font-size:11px;color:var(--muted);min-height:14px}
 .late{color:#d92d20;font-weight:600}
 .empty{padding:32px;text-align:center;color:var(--muted)}
 dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:min(520px,94vw);padding:20px}
@@ -106,6 +111,26 @@ const date=s=>s?s.split("-").reverse().join("."):"";
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const statusSelect=v=>{const s=el("select");for(const k in STATUS)s.append(el("option",{value:k,textContent:k}));s.value=v;return s};
 
+function appendFormattedNotes(container, text){
+  container.replaceChildren();
+  const parts = String(text || "").split(/(https?:\/\/[^\s<]+)/gi);
+  for(const part of parts){
+    if(!part) continue;
+    if(/^https?:\/\/[^\s<]+$/i.test(part)){
+      const a = el("a", {
+        href: part,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        textContent: part
+      });
+      a.addEventListener("click", ev => ev.stopPropagation());
+      container.append(a);
+    }else{
+      container.append(document.createTextNode(part));
+    }
+  }
+}
+
 function setStatusText(msg,err=false){
   $("syncStatus").textContent=msg;
   $("syncStatus").style.color=err?"#d92d20":"";
@@ -155,7 +180,7 @@ function render(){
  const q=$("q").value.toLowerCase();
  const list=rows.filter(r=>(!filter||r.status===filter)&&F.some(f=>(r[f[0]]||"").toLowerCase().includes(q)))
   .sort((a,b)=>(a[sort[0]]||"").localeCompare(b[sort[0]]||"","de")*sort[1]);
-$("body").replaceChildren(...list.map(r=>{
+ $("body").replaceChildren(...list.map(r=>{
   const name=el("td",{},el("strong",{textContent:r.firma}),el("small",{textContent:r.position||""}));
   if(/^https?:\/\//i.test(r.link||""))name.append(el("a",{href:r.link,target:"_blank",rel:"noopener",textContent:"Stelle ansehen"}));
   const s=statusSelect(r.status);s.style.borderLeftColor=STATUS[r.status];
@@ -165,13 +190,28 @@ $("body").replaceChildren(...list.map(r=>{
   };
   const late=r.faellig&&r.faellig<=today()&&!["Absage","Zurückgezogen"].includes(r.status);
 
-  const noteArea=el("textarea",{className:"note-edit",rows:2,placeholder:"Notiz…"});
+  const noteTd=el("td",{className:"note-cell"});
+  const noteView=el("div",{className:"note-view",title:"Klicken zum Bearbeiten"});
+  appendFormattedNotes(noteView,r.notizen||"");
+
+  const noteArea=el("textarea",{className:"note-edit",rows:2,placeholder:"Notiz oder Link…"});
+  noteArea.hidden=true;
   noteArea.value=r.notizen||"";
   noteArea.dataset.saved=r.notizen||"";
+
   const noteMsg=el("span",{className:"note-msg"});
+
+  noteView.onclick=()=>{
+    noteView.hidden=true;
+    noteArea.hidden=false;
+    noteArea.focus();
+  };
+
   noteArea.onblur=async()=>{
     const next=noteArea.value.trim();
     const prev=noteArea.dataset.saved??"";
+    noteArea.hidden=true;
+    noteView.hidden=false;
     if(next===prev)return;
     noteMsg.textContent="Speichert…";
     try{
@@ -184,6 +224,8 @@ $("body").replaceChildren(...list.map(r=>{
     }
   };
 
+  noteTd.append(noteView,noteArea,noteMsg);
+
   return el("tr",{},
     name,
     el("td",{},s),
@@ -191,7 +233,7 @@ $("body").replaceChildren(...list.map(r=>{
     el("td",{textContent:date(r.kontakt)}),
     el("td",{textContent:r.schritt||""}),
     el("td",{textContent:date(r.faellig),className:late?"late":""}),
-    el("td",{},noteArea,noteMsg),
+    noteTd,
     el("td",{},el("button",{textContent:"Bearbeiten",onclick:()=>open(r)}))
   );
  }));
@@ -309,6 +351,3 @@ document.addEventListener("visibilitychange",async()=>{
 </script>
 </body>
 </html>
-```[cite: 1]
-
-Lege die `bewertung.html` einfach im selben Ordner auf GitHub Pages ab, damit der Link `href="bewertung.html"` direkt funktioniert.

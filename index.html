@@ -37,6 +37,8 @@ th{font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}
 tr:last-child td{border-bottom:0}
 td small{display:block;color:var(--muted);white-space:pre-wrap}
 td select{padding:3px 6px;border-left-width:6px}
+td textarea.note-edit{width:100%;min-width:180px;min-height:54px;padding:5px 7px;font-size:13px;resize:vertical}
+.note-msg{display:block;font-size:11px;color:var(--muted);min-height:14px}  
 .late{color:#d92d20;font-weight:600}
 .empty{padding:32px;text-align:center;color:var(--muted)}
 dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:min(520px,94vw);padding:20px}
@@ -85,7 +87,7 @@ const db = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY);
 
 const STATUS={"Geplant":"#98a2b3","Beworben":"#3b82f6","Im Gespräch":"#14b8a6","Interview":"#8b5cf6","Angebot":"#22c55e","Absage":"#ef4444","Zurückgezogen":"#f59e0b"};
 const F=[["firma","Unternehmen"],["status","Status"],["position","Position"],["beworben","Beworben am","date"],["kontakt","Letzter Kontakt","date"],["schritt","Nächster Schritt"],["faellig","Fällig am","date"],["link","Link zur Stelle","url"],["notizen","Notizen","area"]];
-const COLS=["firma","status","beworben","kontakt","schritt","faellig"];
+const COLS=["firma","status","beworben","kontakt","schritt","faellig","notizen"];
 const $=id=>document.getElementById(id);
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 let rows=[],filter="",sort=["firma",1],editing=null,busy=false;
@@ -153,18 +155,46 @@ function render(){
  const q=$("q").value.toLowerCase();
  const list=rows.filter(r=>(!filter||r.status===filter)&&F.some(f=>(r[f[0]]||"").toLowerCase().includes(q)))
   .sort((a,b)=>(a[sort[0]]||"").localeCompare(b[sort[0]]||"","de")*sort[1]);
- $("body").replaceChildren(...list.map(r=>{
+$("body").replaceChildren(...list.map(r=>{
   const name=el("td",{},el("strong",{textContent:r.firma}),el("small",{textContent:r.position||""}));
   if(/^https?:\/\//i.test(r.link||""))name.append(el("a",{href:r.link,target:"_blank",rel:"noopener",textContent:"Stelle ansehen"}));
-  if(r.notizen)name.append(el("small",{textContent:r.notizen}));
   const s=statusSelect(r.status);s.style.borderLeftColor=STATUS[r.status];
   s.onchange=async()=>{
     try{await patchRow(r.id,{status:s.value});setStatusText("Status gespeichert.")}
     catch(e){alert("Status-Update fehlgeschlagen: "+e.message);await fetchRows()}
   };
   const late=r.faellig&&r.faellig<=today()&&!["Absage","Zurückgezogen"].includes(r.status);
-  return el("tr",{},name,el("td",{},s),el("td",{textContent:date(r.beworben)}),el("td",{textContent:date(r.kontakt)}),el("td",{textContent:r.schritt||""}),
-   el("td",{textContent:date(r.faellig),className:late?"late":""}),el("td",{},el("button",{textContent:"Bearbeiten",onclick:()=>open(r)})))}));
+
+  const noteArea=el("textarea",{className:"note-edit",rows:2,placeholder:"Notiz…"});
+  noteArea.value=r.notizen||"";
+  noteArea.dataset.saved=r.notizen||"";
+  const noteMsg=el("span",{className:"note-msg"});
+  noteArea.onblur=async()=>{
+    const next=noteArea.value.trim();
+    const prev=noteArea.dataset.saved??"";
+    if(next===prev)return;
+    noteMsg.textContent="Speichert…";
+    try{
+      await patchRow(r.id,{notizen:next});
+      setStatusText("Notiz gespeichert.");
+    }catch(e){
+      noteMsg.textContent="Fehler";
+      alert("Notiz konnte nicht gespeichert werden: "+e.message);
+      await fetchRows();
+    }
+  };
+
+  return el("tr",{},
+    name,
+    el("td",{},s),
+    el("td",{textContent:date(r.beworben)}),
+    el("td",{textContent:date(r.kontakt)}),
+    el("td",{textContent:r.schritt||""}),
+    el("td",{textContent:date(r.faellig),className:late?"late":""}),
+    el("td",{},noteArea,noteMsg),
+    el("td",{},el("button",{textContent:"Bearbeiten",onclick:()=>open(r)}))
+  );
+ }));
  $("empty").hidden=list.length>0;
  $("empty").textContent=rows.length?"Keine Treffer.":"Noch keine Einträge. Lege deine erste Bewerbung mit „+ Bewerbung“ an oder lade dein Backup.";
 }

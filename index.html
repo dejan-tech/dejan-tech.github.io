@@ -33,7 +33,9 @@ button.primary{background:var(--acc);border-color:var(--acc);color:var(--bg);fon
 .wrap{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
 table{width:100%;border-collapse:collapse;min-width:760px}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}
+th{font-size:13px;color:var(--muted);white-space:nowrap}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--fg)}
 tr:last-child td{border-bottom:0}
 td small{display:block;color:var(--muted);white-space:pre-wrap}
 td select{padding:3px 6px;border-left-width:6px}
@@ -91,8 +93,11 @@ const PUBLISHABLE_KEY = "sb_publishable_FBdzY1LGNk3GrH7Optq8XQ__tYVf2nU";
 const db = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY);
 
 const STATUS={"Geplant":"#98a2b3","Beworben":"#3b82f6","Im Gespräch":"#14b8a6","Interview":"#8b5cf6","Angebot":"#22c55e","Absage":"#ef4444","Zurückgezogen":"#f59e0b"};
+const STATUS_ORDER=Object.keys(STATUS);
 const F=[["firma","Unternehmen"],["status","Status"],["position","Position"],["beworben","Beworben am","date"],["kontakt","Letzter Kontakt","date"],["schritt","Nächster Schritt"],["faellig","Fällig am","date"],["link","Link zur Stelle","url"],["notizen","Notizen","area"]];
 const COLS=["firma","status","beworben","kontakt","schritt","faellig","notizen"];
+const SORTABLE_COLS=new Set(["firma","status","beworben","kontakt","schritt","faellig"]);
+const DATE_COLS=new Set(["beworben","kontakt","faellig"]);
 const $=id=>document.getElementById(id);
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 let rows=[],filter="",sort=["firma",1],editing=null,busy=false;
@@ -110,6 +115,27 @@ const normalizeRow=r=>{
 const date=s=>s?s.split("-").reverse().join("."):"";
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const statusSelect=v=>{const s=el("select");for(const k in STATUS)s.append(el("option",{value:k,textContent:k}));s.value=v;return s};
+
+function compareRows(a,b,[col,dir]){
+  const va=(a[col]||"").trim();
+  const vb=(b[col]||"").trim();
+  if(!va&&!vb)return 0;
+  if(!va)return 1;
+  if(!vb)return -1;
+
+  if(col==="status"){
+    const ia=STATUS_ORDER.indexOf(va);
+    const ib=STATUS_ORDER.indexOf(vb);
+    const diff=(ia===-1?999:ia)-(ib===-1?999:ib);
+    return (diff||va.localeCompare(vb,"de"))*dir;
+  }
+
+  if(DATE_COLS.has(col)){
+    return va.localeCompare(vb)*dir;
+  }
+
+  return va.localeCompare(vb,"de",{sensitivity:"base"})*dir;
+}
 
 function appendFormattedNotes(container, text){
   container.replaceChildren();
@@ -176,10 +202,26 @@ function render(){
  $("tiles").replaceChildren(...["",...Object.keys(STATUS)].map(k=>{
   const b=el("button",{className:"tile",type:"button",onclick:()=>{filter=k;render()}},el("b",{textContent:rows.filter(r=>!k||r.status===k).length}),el("span",{textContent:k||"Gesamt"}));
   b.setAttribute("aria-pressed",filter===k);return b}));
- $("head").replaceChildren(...COLS.map(c=>el("th",{textContent:F.find(f=>f[0]===c)[1]+(sort[0]===c?(sort[1]>0?" ▲":" ▼"):""),onclick:()=>{sort=[c,sort[0]===c?-sort[1]:1];render()}})),el("th"));
+
+ $("head").replaceChildren(
+  ...COLS.map(c=>{
+    const label=F.find(f=>f[0]===c)[1];
+    if(!SORTABLE_COLS.has(c))return el("th",{textContent:label});
+    const arrow=sort[0]===c?(sort[1]>0?" ▲":" ▼"):"";
+    return el("th",{
+      className:"sortable",
+      textContent:label+arrow,
+      onclick:()=>{sort=[c,sort[0]===c?-sort[1]:1];render()}
+    });
+  }),
+  el("th")
+ );
+
  const q=$("q").value.toLowerCase();
+ const activeSort=SORTABLE_COLS.has(sort[0])?sort:["firma",1];
  const list=rows.filter(r=>(!filter||r.status===filter)&&F.some(f=>(r[f[0]]||"").toLowerCase().includes(q)))
-  .sort((a,b)=>(a[sort[0]]||"").localeCompare(b[sort[0]]||"","de")*sort[1]);
+  .sort((a,b)=>compareRows(a,b,activeSort));
+
  $("body").replaceChildren(...list.map(r=>{
   const name=el("td",{},el("strong",{textContent:r.firma}),el("small",{textContent:r.position||""}));
   if(/^https?:\/\//i.test(r.link||""))name.append(el("a",{href:r.link,target:"_blank",rel:"noopener",textContent:"Stelle ansehen"}));
@@ -351,3 +393,4 @@ document.addEventListener("visibilitychange",async()=>{
 </script>
 </body>
 </html>
+```[cite: 1]

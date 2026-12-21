@@ -21,10 +21,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
 button.primary{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .score-badge{font-size:28px;font-weight:700;padding:8px 16px;border-radius:10px;border:2px solid var(--acc);display:inline-block}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.salary-val{font-size:20px;font-weight:700;color:var(--acc);margin:6px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
 @media(max-width:680px){.grid{grid-template-columns:1fr}}
 ul{margin:6px 0 0;padding-left:20px}
 li{margin-bottom:6px}
+a.src{color:var(--acc);word-break:break-all}
 .status{font-size:13px;color:var(--muted);margin-top:10px}
 .err{color:var(--bad);font-weight:500}
 details{margin-top:10px;font-size:13px;color:var(--muted)}
@@ -68,6 +71,7 @@ summary{cursor:pointer}
     </details>
     <div class="row" style="margin-top:14px">
       <button class="primary" id="analyzeBtn">Stelle auswerten</button>
+      <button type="button" id="salaryBtn" disabled>Gehalt recherchieren</button>
       <button id="downloadDocxBtn" disabled>CV in Word generieren (.docx)</button>
       <button id="saveTrackerBtn" disabled>Als „Geplant“ in Tracker speichern</button>
     </div>
@@ -93,6 +97,18 @@ summary{cursor:pointer}
       </div>
     </div>
   </div>
+
+  <div class="card" id="salaryCard" hidden>
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <strong>Gehaltsrecherche</strong>
+      <span class="pill" id="salaryMeta">–</span>
+    </div>
+    <div class="salary-val" id="salaryRange">–</div>
+    <p id="salaryContext" style="margin:0 0 10px;color:var(--muted)"></p>
+    <ul id="salaryFactors"></ul>
+    <div id="salarySources" class="status"></div>
+    <div id="salaryNote" class="status"></div>
+  </div>
 </main>
 
 <script>
@@ -104,6 +120,7 @@ const $ = id => document.getElementById(id);
 let cvText = localStorage.getItem("master_cv_text") || "";
 let cvFileName = localStorage.getItem("master_cv_name") || "";
 let lastResult = null;
+let lastSalary = null;
 
 function updateCvUI() {
   if (cvText) {
@@ -149,8 +166,11 @@ $("analyzeBtn").onclick = async () => {
   if (!jobUrl && !jobTextManual) return alert("Bitte gib einen Link zur Stelle ein oder füge den Text ein.");
 
   $("analyzeBtn").disabled = true;
+  $("salaryBtn").disabled = true;
   $("downloadDocxBtn").disabled = true;
   $("saveTrackerBtn").disabled = true;
+  $("salaryCard").hidden = true;
+  lastSalary = null;
   $("evalStatus").className = "status";
   $("evalStatus").textContent = "Lese Stellenanzeige aus und bewerte mit Gemini…";
 
@@ -175,14 +195,77 @@ $("analyzeBtn").onclick = async () => {
     }));
 
     $("resultCard").hidden = false;
+    $("salaryBtn").disabled = false;
     $("downloadDocxBtn").disabled = false;
     $("saveTrackerBtn").disabled = false;
-    $("evalStatus").textContent = "Auswertung abgeschlossen.";
+    $("evalStatus").textContent = "Auswertung abgeschlossen. Gehaltsrecherche ist optional über den separaten Button verfügbar.";
   } catch (err) {
     $("evalStatus").className = "status err";
     $("evalStatus").textContent = "Fehler: " + err.message;
   } finally {
     $("analyzeBtn").disabled = false;
+  }
+};
+
+$("salaryBtn").onclick = async () => {
+  if (!lastResult) return;
+
+  $("salaryBtn").disabled = true;
+  $("evalStatus").className = "status";
+  $("evalStatus").textContent = "Recherchiere Gehaltsvorstellungen…";
+
+  try {
+    const { data, error } = await db.functions.invoke("research-salary", {
+      body: {
+        firma: lastResult.firma || "",
+        position: lastResult.position || "",
+        jobUrl: $("jobUrl").value.trim(),
+        jobTextManual: $("jobTextManual").value.trim(),
+        cvSnippet: cvText.slice(0, 1500)
+      }
+    });
+
+    if (error) throw new Error(error.message);
+    if (data?.error) throw new Error(data.error);
+
+    lastSalary = data;
+    $("salaryMeta").textContent =
+      `Konfidenz: ${data.konfidenz || "mittel"} • ${data.grounded ? "Web-Grounding" : "Schätzung"}`;
+    $("salaryRange").textContent = data.anzeige || "Keine Spanne erkannt";
+    $("salaryContext").textContent = data.markt_einordnung || "";
+
+    $("salaryFactors").replaceChildren(...(data.einflussfaktoren || []).map(f => {
+      const li = document.createElement("li"); li.textContent = f; return li;
+    }));
+
+    const sources = Array.isArray(data.quellen) ? data.quellen : [];
+    const srcEl = $("salarySources");
+    srcEl.replaceChildren();
+    if (sources.length) {
+      srcEl.append("Quellen: ");
+      sources.forEach((s, idx) => {
+        if (!/^https:\/\//i.test(s.url || "")) return;
+        const a = document.createElement("a");
+        a.href = s.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.className = "src";
+        a.textContent = s.title || s.url;
+        srcEl.append(a);
+        if (idx < sources.length - 1) srcEl.append(" • ");
+      });
+    } else {
+      srcEl.textContent = "Quellen: keine externen Links zurückgegeben.";
+    }
+
+    $("salaryNote").textContent = data.hinweis || "";
+    $("salaryCard").hidden = false;
+    $("evalStatus").textContent = "Gehaltsrecherche abgeschlossen.";
+  } catch (err) {
+    $("evalStatus").className = "status err";
+    $("evalStatus").textContent = "Gehaltsrecherche fehlgeschlagen: " + err.message;
+  } finally {
+    $("salaryBtn").disabled = false;
   }
 };
 
@@ -332,12 +415,13 @@ $("downloadDocxBtn").onclick = async () => {
 $("saveTrackerBtn").onclick = async () => {
   if (!lastResult) return;
   $("saveTrackerBtn").disabled = true;
+  const salaryPart = lastSalary?.anzeige ? ` | Gehalt: ${lastSalary.anzeige}` : "";
   const { error } = await db.from("applications").insert([{
     firma: lastResult.firma || "Unbekannt",
     position: lastResult.position || "",
     status: "Geplant",
     link: $("jobUrl").value.trim(),
-    notizen: `KI-Match: ${lastResult.score}% – ${lastResult.kurzfazit}`
+    notizen: `KI-Match: ${lastResult.score}% – ${lastResult.kurzfazit}${salaryPart}`
   }]);
   if (error) {
     alert("Speichern fehlgeschlagen: " + error.message);

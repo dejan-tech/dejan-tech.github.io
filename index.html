@@ -36,6 +36,8 @@ th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vert
 th{font-size:13px;color:var(--muted);white-space:nowrap}
 th.sortable{cursor:pointer;user-select:none}
 th.sortable:hover{color:var(--fg)}
+.th-sort-wrap{display:inline-flex;align-items:center;gap:6px}
+.th-sort-select{font-size:12px;padding:2px 6px;border-radius:6px;cursor:pointer}
 tr:last-child td{border-bottom:0}
 td small{display:block;color:var(--muted);white-space:pre-wrap}
 td select{padding:3px 6px;border-left-width:6px}
@@ -96,7 +98,8 @@ const STATUS={"Geplant":"#98a2b3","Beworben":"#3b82f6","Im Gespräch":"#14b8a6",
 const STATUS_ORDER=Object.keys(STATUS);
 const F=[["firma","Unternehmen"],["status","Status"],["position","Position"],["beworben","Beworben am","date"],["kontakt","Letzter Kontakt","date"],["schritt","Nächster Schritt"],["faellig","Fällig am","date"],["link","Link zur Stelle","url"],["notizen","Notizen","area"]];
 const COLS=["firma","status","beworben","kontakt","schritt","faellig","notizen"];
-const SORTABLE_COLS=new Set(["firma","status","beworben","kontakt","schritt","faellig"]);
+const SORTABLE_COLS=["firma","status","beworben","kontakt","schritt","faellig"];
+const SORTABLE_SET=new Set(SORTABLE_COLS);
 const DATE_COLS=new Set(["beworben","kontakt","faellig"]);
 const $=id=>document.getElementById(id);
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
@@ -203,22 +206,44 @@ function render(){
   const b=el("button",{className:"tile",type:"button",onclick:()=>{filter=k;render()}},el("b",{textContent:rows.filter(r=>!k||r.status===k).length}),el("span",{textContent:k||"Gesamt"}));
   b.setAttribute("aria-pressed",filter===k);return b}));
 
+ const activeSort=SORTABLE_SET.has(sort[0])?sort:["firma",1];
+
  $("head").replaceChildren(
   ...COLS.map(c=>{
     const label=F.find(f=>f[0]===c)[1];
-    if(!SORTABLE_COLS.has(c))return el("th",{textContent:label});
-    const arrow=sort[0]===c?(sort[1]>0?" ▲":" ▼"):"";
-    return el("th",{
+    if(!SORTABLE_SET.has(c))return el("th",{textContent:label});
+    const arrow=activeSort[0]===c?(activeSort[1]>0?" ▲":" ▼"):"";
+    const th=el("th",{
       className:"sortable",
-      textContent:label+arrow,
-      onclick:()=>{sort=[c,sort[0]===c?-sort[1]:1];render()}
+      onclick:()=>{sort=[c,activeSort[0]===c?-activeSort[1]:1];render()}
     });
+
+    if(c==="status"){
+      const sel=el("select",{
+        className:"th-sort-select",
+        title:"Sortierspalte wählen",
+        "aria-label":"Sortieren nach Spalte"
+      });
+      for(const colKey of SORTABLE_COLS){
+        const colLabel=F.find(f=>f[0]===colKey)[1];
+        sel.append(el("option",{value:colKey,textContent:colLabel}));
+      }
+      sel.value=activeSort[0];
+      sel.addEventListener("click",ev=>ev.stopPropagation());
+      sel.addEventListener("change",()=>{
+        sort=[sel.value,1];
+        render();
+      });
+      th.append(el("span",{className:"th-sort-wrap"},label+arrow,sel));
+    }else{
+      th.textContent=label+arrow;
+    }
+    return th;
   }),
   el("th")
  );
 
  const q=$("q").value.toLowerCase();
- const activeSort=SORTABLE_COLS.has(sort[0])?sort:["firma",1];
  const list=rows.filter(r=>(!filter||r.status===filter)&&F.some(f=>(r[f[0]]||"").toLowerCase().includes(q)))
   .sort((a,b)=>compareRows(a,b,activeSort));
 
@@ -337,60 +362,4 @@ $("csv").onclick=()=>{
 $("load").onclick=()=>$("file").click();
 $("file").onchange=async e=>{
  try{
-  const raw=JSON.parse(await e.target.files[0].text());
-  if(!Array.isArray(raw)||!raw.every(r=>r&&typeof r.firma==="string"&&r.status in STATUS&&Object.values(r).every(v=>v==null||typeof v==="string")))throw 0;
-  const replace=!rows.length||confirm("Aktuelle Einträge in der Datenbank durch das Backup ersetzen?");
-  if(!replace)return;
-  setStatusText("Importiere Backup…");
-  if(rows.length){
-   const ids=rows.map(r=>r.id).filter(Boolean);
-   if(ids.length){
-    const {error:delErr}=await db.from("applications").delete().in("id",ids);
-    if(delErr)throw new Error(delErr.message);
-   }
-  }
-  const imported=raw.map(r=>{const n=normalizeRow(r);delete n.id;return n});
-  if(imported.length){
-   const {error:insErr}=await db.from("applications").insert(imported);
-   if(insErr)throw new Error(insErr.message);
-  }
-  await fetchRows();
- }catch(err){
-  alert("Das ist keine gültige Backup-Datei oder der Import ist fehlgeschlagen."+(err?.message?"\n"+err.message:""));
- }finally{
-  e.target.value="";
- }
-};
-
-$("loginForm").onsubmit=async ev=>{
- ev.preventDefault();
- $("authErr").textContent="";
- const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
- if(error){$("authErr").textContent="Login fehlgeschlagen: "+error.message}
-};
-
-$("logout").onclick=async()=>{
- await db.auth.signOut();
-};
-
-db.auth.onAuthStateChange(async(_event,session)=>{
- if(session){
-  $("authBox").hidden=true;
-  $("app").hidden=false;
-  await fetchRows();
- }else{
-  rows=[];
-  $("app").hidden=true;
-  $("authBox").hidden=false;
- }
-});
-
-document.addEventListener("visibilitychange",async()=>{
- if(document.visibilityState==="visible"&&!$("app").hidden){
-  await fetchRows();
- }
-});
-</script>
-</body>
-</html>
-```[cite: 1]
+  const raw=JSON.parse(await e.target.files[0].

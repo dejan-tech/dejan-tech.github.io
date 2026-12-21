@@ -98,12 +98,11 @@ const STATUS={"Geplant":"#98a2b3","Beworben":"#3b82f6","Im Gespräch":"#14b8a6",
 const STATUS_ORDER=Object.keys(STATUS);
 const F=[["firma","Unternehmen"],["status","Status"],["position","Position"],["beworben","Beworben am","date"],["kontakt","Letzter Kontakt","date"],["schritt","Nächster Schritt"],["faellig","Fällig am","date"],["link","Link zur Stelle","url"],["notizen","Notizen","area"]];
 const COLS=["firma","status","beworben","kontakt","schritt","faellig","notizen"];
-const SORTABLE_COLS=["firma","status","beworben","kontakt","schritt","faellig"];
-const SORTABLE_SET=new Set(SORTABLE_COLS);
+const SORTABLE_COLS=new Set(["firma","status","beworben","kontakt","schritt","faellig"]);
 const DATE_COLS=new Set(["beworben","kontakt","faellig"]);
 const $=id=>document.getElementById(id);
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
-let rows=[],filter="",sort=["firma",1],editing=null,busy=false;
+let rows=[],filter="",statusFilter="",sort=["firma",1],editing=null,busy=false;
 
 const normalizeRow=r=>{
   const out={};
@@ -119,7 +118,13 @@ const date=s=>s?s.split("-").reverse().join("."):"";
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const statusSelect=v=>{const s=el("select");for(const k in STATUS)s.append(el("option",{value:k,textContent:k}));s.value=v;return s};
 
-function compareRows(a,b,[col,dir]){
+function compareRows(a,b,[col,dir],preferredStatus){
+  if(preferredStatus){
+    const ma=a.status===preferredStatus?0:1;
+    const mb=b.status===preferredStatus?0:1;
+    if(ma!==mb)return ma-mb;
+  }
+
   const va=(a[col]||"").trim();
   const vb=(b[col]||"").trim();
   if(!va&&!vb)return 0;
@@ -206,12 +211,12 @@ function render(){
   const b=el("button",{className:"tile",type:"button",onclick:()=>{filter=k;render()}},el("b",{textContent:rows.filter(r=>!k||r.status===k).length}),el("span",{textContent:k||"Gesamt"}));
   b.setAttribute("aria-pressed",filter===k);return b}));
 
- const activeSort=SORTABLE_SET.has(sort[0])?sort:["firma",1];
+ const activeSort=SORTABLE_COLS.has(sort[0])?sort:["firma",1];
 
  $("head").replaceChildren(
   ...COLS.map(c=>{
     const label=F.find(f=>f[0]===c)[1];
-    if(!SORTABLE_SET.has(c))return el("th",{textContent:label});
+    if(!SORTABLE_COLS.has(c))return el("th",{textContent:label});
     const arrow=activeSort[0]===c?(activeSort[1]>0?" ▲":" ▼"):"";
     const th=el("th",{
       className:"sortable",
@@ -221,17 +226,18 @@ function render(){
     if(c==="status"){
       const sel=el("select",{
         className:"th-sort-select",
-        title:"Sortierspalte wählen",
-        "aria-label":"Sortieren nach Spalte"
+        title:"Status zuerst sortieren",
+        "aria-label":"Nach Status sortieren"
       });
-      for(const colKey of SORTABLE_COLS){
-        const colLabel=F.find(f=>f[0]===colKey)[1];
-        sel.append(el("option",{value:colKey,textContent:colLabel}));
+      sel.append(el("option",{value:"",textContent:"Status wählen…"}));
+      for(const st of STATUS_ORDER){
+        sel.append(el("option",{value:st,textContent:st}));
       }
-      sel.value=activeSort[0];
+      sel.value=statusFilter;
       sel.addEventListener("click",ev=>ev.stopPropagation());
       sel.addEventListener("change",()=>{
-        sort=[sel.value,1];
+        statusFilter=sel.value;
+        if(statusFilter)sort=["status",1];
         render();
       });
       th.append(el("span",{className:"th-sort-wrap"},label+arrow,sel));
@@ -245,7 +251,7 @@ function render(){
 
  const q=$("q").value.toLowerCase();
  const list=rows.filter(r=>(!filter||r.status===filter)&&F.some(f=>(r[f[0]]||"").toLowerCase().includes(q)))
-  .sort((a,b)=>compareRows(a,b,activeSort));
+  .sort((a,b)=>compareRows(a,b,activeSort,statusFilter));
 
  $("body").replaceChildren(...list.map(r=>{
   const name=el("td",{},el("strong",{textContent:r.firma}),el("small",{textContent:r.position||""}));

@@ -376,4 +376,54 @@ $("file").onchange=async e=>{
   if(!replace)return;
   setStatusText("Importiere Backup…");
   if(rows.length){
-   const ids=
+   const ids=rows.map(r=>r.id).filter(Boolean);
+   if(ids.length){
+    const {error:delErr}=await db.from("applications").delete().in("id",ids);
+    if(delErr)throw new Error(delErr.message);
+   }
+  }
+  const imported=raw.map(r=>{const n=normalizeRow(r);delete n.id;return n});
+  if(imported.length){
+   const {error:insErr}=await db.from("applications").insert(imported);
+   if(insErr)throw new Error(insErr.message);
+  }
+  await fetchRows();
+ }catch(err){
+  alert("Das ist keine gültige Backup-Datei oder der Import ist fehlgeschlagen."+(err?.message?"\n"+err.message:""));
+ }finally{
+  e.target.value="";
+ }
+};
+
+$("loginForm").onsubmit=async ev=>{
+ ev.preventDefault();
+ $("authErr").textContent="";
+ const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){$("authErr").textContent="Login fehlgeschlagen: "+error.message}
+};
+
+$("logout").onclick=async()=>{
+ await db.auth.signOut();
+};
+
+db.auth.onAuthStateChange(async(_event,session)=>{
+ if(session){
+  $("authBox").hidden=true;
+  $("app").hidden=false;
+  await fetchRows();
+ }else{
+  rows=[];
+  $("app").hidden=true;
+  $("authBox").hidden=false;
+ }
+});
+
+document.addEventListener("visibilitychange",async()=>{
+ if(document.visibilityState==="visible"&&!$("app").hidden){
+  await fetchRows();
+ }
+});
+</script>
+</body>
+</html>
+```[cite: 1]

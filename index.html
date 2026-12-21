@@ -9,7 +9,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--fg:#e8eaf0;--muted:#9aa3b2;--line:#2c323d;--acc:#7aa2ff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding:24px 16px}
-main{max-width:1100px;margin:auto}
+main{max-width:1440px;margin:auto}
 h1{margin:0 0 4px;font-size:24px}
 p.sub{margin:0 0 20px;color:var(--muted)}
 .auth-box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:420px;margin:48px auto}
@@ -31,22 +31,24 @@ button.primary{background:var(--acc);border-color:var(--acc);color:var(--bg);fon
 .nav-link{text-decoration:none;display:inline-flex;align-items:center}
 #q{flex:1;min-width:180px}
 .wrap{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:760px}
-th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--muted);white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{font-size:13px;color:var(--muted);white-space:nowrap;background:var(--card)}
 th.sortable{cursor:pointer;user-select:none}
 th.sortable:hover{color:var(--fg)}
-.th-sort-wrap{display:inline-flex;align-items:center;gap:6px}
-.th-sort-select{font-size:12px;padding:2px 6px;border-radius:6px;cursor:pointer}
+.th-sort-wrap{display:inline-flex;align-items:center;gap:4px}
+.th-sort-select{font-size:12px;padding:2px 4px;border-radius:6px;cursor:pointer;max-width:118px}
+th:last-child,td:last-child{position:sticky;right:0;background:var(--card);box-shadow:-4px 0 8px rgba(0,0,0,.06);white-space:nowrap;z-index:1}
+th:last-child{z-index:2}
 tr:last-child td{border-bottom:0}
 td small{display:block;color:var(--muted);white-space:pre-wrap}
-td select{padding:3px 6px;border-left-width:6px}
-.note-cell{min-width:200px;max-width:300px}
+td select{padding:3px 5px;border-left-width:5px;max-width:140px}
+.note-cell{min-width:130px;max-width:240px}
 .note-view{white-space:pre-wrap;word-break:break-word;cursor:text;min-height:36px;padding:4px 6px;border-radius:6px}
 .note-view:hover{background:rgba(122,162,255,.08)}
 .note-view:empty::before{content:"Notiz oder Link…";color:var(--muted)}
 .note-view a{color:var(--acc);text-decoration:underline}
-td textarea.note-edit{width:100%;min-width:180px;min-height:54px;padding:5px 7px;font-size:13px;resize:vertical}
+td textarea.note-edit{width:100%;min-width:120px;min-height:54px;padding:5px 7px;font-size:13px;resize:vertical}
 .note-msg{display:block;font-size:11px;color:var(--muted);min-height:14px}
 .late{color:#d92d20;font-weight:600}
 .empty{padding:32px;text-align:center;color:var(--muted)}
@@ -246,7 +248,7 @@ function render(){
     }
     return th;
   }),
-  el("th")
+  el("th",{textContent:"Aktion"})
  );
 
  const q=$("q").value.toLowerCase();
@@ -374,54 +376,4 @@ $("file").onchange=async e=>{
   if(!replace)return;
   setStatusText("Importiere Backup…");
   if(rows.length){
-   const ids=rows.map(r=>r.id).filter(Boolean);
-   if(ids.length){
-    const {error:delErr}=await db.from("applications").delete().in("id",ids);
-    if(delErr)throw new Error(delErr.message);
-   }
-  }
-  const imported=raw.map(r=>{const n=normalizeRow(r);delete n.id;return n});
-  if(imported.length){
-   const {error:insErr}=await db.from("applications").insert(imported);
-   if(insErr)throw new Error(insErr.message);
-  }
-  await fetchRows();
- }catch(err){
-  alert("Das ist keine gültige Backup-Datei oder der Import ist fehlgeschlagen."+(err?.message?"\n"+err.message:""));
- }finally{
-  e.target.value="";
- }
-};
-
-$("loginForm").onsubmit=async ev=>{
- ev.preventDefault();
- $("authErr").textContent="";
- const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
- if(error){$("authErr").textContent="Login fehlgeschlagen: "+error.message}
-};
-
-$("logout").onclick=async()=>{
- await db.auth.signOut();
-};
-
-db.auth.onAuthStateChange(async(_event,session)=>{
- if(session){
-  $("authBox").hidden=true;
-  $("app").hidden=false;
-  await fetchRows();
- }else{
-  rows=[];
-  $("app").hidden=true;
-  $("authBox").hidden=false;
- }
-});
-
-document.addEventListener("visibilitychange",async()=>{
- if(document.visibilityState==="visible"&&!$("app").hidden){
-  await fetchRows();
- }
-});
-</script>
-</body>
-</html>
-```[cite: 1]
+   const ids=
